@@ -1,6 +1,6 @@
-# Deye Solar — Android-додаток для сонячної станції на інверторі Deye
+# СЕС Облік — Android-додаток для сонячної станції на інверторі Deye
 
-Kotlin + Jetpack Compose, minSdk 26, targetSdk 34, пакет `ua.deyesolar`. Дані беруться з Deye Cloud OpenAPI. Додаток показує вироблене, спожите, продане й куплене за день і за місяць, а також гроші за тарифами: продаж за зеленим тарифом, купівлю окремо за нічним і денним. Публічний репозиторій `dzuba1987/-dzuba1987-deye-solar`, локальна папка `~/my_projects/Deya-Monitoring`. Опис для користувачів — у `README.md`.
+Kotlin + Jetpack Compose, minSdk 26, targetSdk 34, пакет `ua.deyesolar`. Дані беруться з Deye Cloud OpenAPI. Додаток показує вироблене, спожите, продане й куплене за день і за місяць, а також гроші за тарифами: продаж за зеленим тарифом, купівлю окремо за нічним і денним. Публічний репозиторій `dzuba1987/ses-oblik`, локальна папка `~/my_projects/Deya-Monitoring`. Опис для користувачів — у `README.md`.
 
 ## Код (`app/src/main/java/ua/deyesolar/`)
 
