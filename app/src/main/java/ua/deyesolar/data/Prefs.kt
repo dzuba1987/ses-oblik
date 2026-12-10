@@ -65,6 +65,10 @@ class Prefs(context: Context) {
             else { putLong("stationId", s.id); putString("stationName", s.name) }
         }
 
+    var lastUpdateCheck: Long
+        get() = sp.getLong("lastUpdateCheck", 0)
+        set(v) = sp.edit { putLong("lastUpdateCheck", v) }
+
     /** Cached hourly purchase profile of a finished day; an empty array means Deye had no frames. */
     fun profile(date: LocalDate): DoubleArray? =
         sp.getString("profile_$date", null)?.let { text ->

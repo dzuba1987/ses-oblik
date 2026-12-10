@@ -34,7 +34,13 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun TodayScreen(state: UiState, onRefresh: () -> Unit, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun TodayScreen(
+    state: UiState,
+    onRefresh: () -> Unit,
+    onUpdate: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier
             .fillMaxSize()
@@ -59,6 +65,8 @@ fun TodayScreen(state: UiState, onRefresh: () -> Unit, onOpenSettings: () -> Uni
                 }
             }
         }
+
+        UpdateBanner(state.update, onUpdate)
 
         if (!state.configured) {
             RoundCard {

@@ -43,6 +43,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, modifier: Modifier = Modifi
         Text("Налаштування", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         TariffsCard(state.tariffs, vm::updateTariffs)
         ConnectionCard(state, vm)
+        UpdateCard(state, onCheck = { vm.checkForUpdate() }, onUpdate = vm::installUpdate)
     }
 }
 

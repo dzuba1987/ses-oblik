@@ -17,7 +17,10 @@ import ua.deyesolar.data.DeyeApi
 import ua.deyesolar.data.Energy
 import ua.deyesolar.data.LivePower
 import ua.deyesolar.data.Prefs
+import ua.deyesolar.data.Release
 import ua.deyesolar.data.Tariffs
+import ua.deyesolar.data.Updater
+import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
@@ -46,7 +49,20 @@ data class UiState(
     val connecting: Boolean = false,
     val connectMessage: String? = null,
     val connectOk: Boolean = false,
+    val appVersion: String = "",
+    val update: UpdateState = UpdateState.Idle,
 )
+
+sealed interface UpdateState {
+    data object Idle : UpdateState
+    data object Checking : UpdateState
+    data object UpToDate : UpdateState
+    data class Available(val release: Release) : UpdateState
+    data class Downloading(val release: Release, val progress: Float) : UpdateState
+    /** Downloaded, waiting for the user to allow installs from this app. */
+    data class NeedsPermission(val release: Release, val apk: File) : UpdateState
+    data class Failed(val message: String, val release: Release?) : UpdateState
+}
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
@@ -55,9 +71,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** One request at a time: keeps token refresh single and stays polite to Deye rate limits. */
     private val apiLock = Mutex()
     private var monthJob: Job? = null
+    private val updater = Updater(app)
+    private val appVersion: String = app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "0"
 
     private val _state = MutableStateFlow(
-        UiState(tariffs = prefs.tariffs, configured = prefs.hasCredentials, stationName = prefs.station?.name),
+        UiState(
+            tariffs = prefs.tariffs, configured = prefs.hasCredentials, stationName = prefs.station?.name,
+            appVersion = appVersion,
+        ),
     )
     val state: StateFlow<UiState> = _state
 
@@ -65,6 +86,68 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (prefs.hasCredentials) {
             refreshToday()
             loadMonth(YearMonth.now(zone))
+        }
+        if (System.currentTimeMillis() - prefs.lastUpdateCheck > Updater.CHECK_INTERVAL_MS) checkForUpdate(manual = false)
+    }
+
+    // ---- self-update ----
+
+    /** Automatic checks stay silent on failure; a manual one reports it. */
+    fun checkForUpdate(manual: Boolean = true) {
+        val current = _state.value.update
+        if (current is UpdateState.Checking || current is UpdateState.Downloading) return
+        _state.update { it.copy(update = UpdateState.Checking) }
+        viewModelScope.launch {
+            val next = try {
+                val release = withContext(Dispatchers.IO) { updater.check(appVersion) }
+                prefs.lastUpdateCheck = System.currentTimeMillis()
+                if (release != null) UpdateState.Available(release) else if (manual) UpdateState.UpToDate else UpdateState.Idle
+            } catch (e: Exception) {
+                if (manual) UpdateState.Failed(e.userMessage(), null) else UpdateState.Idle
+            }
+            _state.update { it.copy(update = next) }
+        }
+    }
+
+    fun installUpdate() {
+        when (val current = _state.value.update) {
+            is UpdateState.Available -> download(current.release)
+            is UpdateState.Failed -> current.release?.let(::download) ?: checkForUpdate()
+            is UpdateState.NeedsPermission -> installOrAskPermission(current.release, current.apk)
+            else -> Unit
+        }
+    }
+
+    /** Called on every resume: continues an install once the user has granted the permission. */
+    fun onResume() {
+        val current = _state.value.update
+        if (current is UpdateState.NeedsPermission && updater.canInstall()) installOrAskPermission(current.release, current.apk)
+    }
+
+    private fun download(release: Release) {
+        _state.update { it.copy(update = UpdateState.Downloading(release, 0f)) }
+        viewModelScope.launch {
+            try {
+                val apk = withContext(Dispatchers.IO) {
+                    updater.download(release) { p ->
+                        _state.update { s -> if (s.update is UpdateState.Downloading) s.copy(update = UpdateState.Downloading(release, p)) else s }
+                    }
+                }
+                installOrAskPermission(release, apk)
+            } catch (e: Exception) {
+                _state.update { it.copy(update = UpdateState.Failed(e.userMessage(), release)) }
+            }
+        }
+    }
+
+    private fun installOrAskPermission(release: Release, apk: File) {
+        if (updater.canInstall()) {
+            // Back to «available»: if the user cancels the system dialog, the button still works.
+            _state.update { it.copy(update = UpdateState.Available(release)) }
+            updater.install(apk)
+        } else {
+            _state.update { it.copy(update = UpdateState.NeedsPermission(release, apk)) }
+            updater.openInstallPermissionSettings()
         }
     }
 

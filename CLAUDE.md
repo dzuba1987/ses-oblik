@@ -13,6 +13,8 @@ Kotlin + Jetpack Compose, minSdk 26, targetSdk 34, пакет `ua.deyesolar`. Д
   - `nightShare`, `money` (тип `Money`), `parseTimestamp` (секунди, мілісекунди або ISO).
 - `data/Prefs.kt` — SharedPreferences: тарифи, сервер, App ID/Secret, email, **лише SHA-256 пароля**, токен, станція і кеш погодинних профілів завершених днів (`profile_<дата>`; порожній рядок означає, що кадрів у Deye немає).
 - `ui/AppViewModel.kt` — `UiState` зберігає тільки сирі кВт·год і профілі. Гроші рахуються в UI з поточних тарифів, тому зміна цін чи нічних годин нічого не перезавантажує. Через це кешуються погодинні кошики, а не готова нічна частка. Запити до API йдуть по одному (`Mutex`).
+- `data/Updater.kt` — самооновлення з GitHub Releases (`api.github.com/repos/dzuba1987/ses-oblik/releases/latest`, без токена). Порівняння версій `isNewer`, завантаження в `cache/updates/` зі звіркою SHA-256 з поля `digest` асету, встановлення через `FileProvider` (`${applicationId}.updates`) і системний інсталятор. Потрібен `REQUEST_INSTALL_PACKAGES`; без дозволу відкривається екран «Встановлення невідомих додатків», а `AppViewModel.onResume()` продовжує встановлення після повернення. Автоперевірка раз на 6 год (`Prefs.lastUpdateCheck`). Назва репо вшита в додаток (`Updater.REPO`), тому репо краще не перейменовувати, бо встановлені версії перевірятимуть стару адресу.
+- `ui/UpdateViews.kt` — плашка оновлення на «Сьогодні» й картка в Налаштуваннях.
 - `ui/TodayScreen.kt`, `ui/FlowDiagram.kt` (анімовані потоки беруть потужності з `/station/latest`), `ui/MonthScreen.kt` (графік на Canvas, тап по дню), `ui/SettingsScreen.kt`, `ui/Theme.kt` (палітра та українське форматування: `money()` дає «+48,63 ₴»).
 
 ## Збірка, тести, реліз
@@ -29,6 +31,8 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
 - **Кожен push у `main` публікує реліз** (`.github/workflows/release.yml`): тести, підписаний APK, тег `vX.Y` з +1 до останнього. Релізу не буде лише тоді, коли змінено тільки `README.md`, `CLAUDE.md`, `.gitignore` або `tools/**`. Пушити тільки на явну команду користувача.
 
 ## Перевірка без справжньої станції
+
+Самооновлення: зберіть `assembleRelease -PappVersion=1.0` (той самий ключ), поставте на емулятор — додаток знайде новіший реліз на GitHub і пройде весь шлях до системного «Update».
 
 `python3 tools/mock_deye.py` піднімає імітацію API на `:8765`; перший `/station/list` навмисно віддає `2101019`. У **debug**-збірці (`src/debug` дозволяє cleartext лише до `10.0.2.2`) вкажіть «Сервер API» `http://10.0.2.2:8765/v1.0` і пароль `test`. Емулятор телефона: AVD `evtest`.
 

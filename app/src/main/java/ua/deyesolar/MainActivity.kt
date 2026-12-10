@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ua.deyesolar.ui.AppViewModel
@@ -43,6 +44,10 @@ class MainActivity : ComponentActivity() {
             DeyeTheme {
                 val vm: AppViewModel = viewModel()
                 val state by vm.state.collectAsStateWithLifecycle()
+                LifecycleResumeEffect(vm) {
+                    vm.onResume()
+                    onPauseOrDispose { }
+                }
                 var tab by rememberSaveable { mutableIntStateOf(if (state.configured) 0 else 2) }
                 Scaffold(
                     containerColor = Palette.Background,
@@ -61,7 +66,7 @@ class MainActivity : ComponentActivity() {
                 ) { padding ->
                     val modifier = Modifier.padding(padding)
                     when (Tab.entries[tab]) {
-                        Tab.Today -> TodayScreen(state, vm::refreshToday, onOpenSettings = { tab = 2 }, modifier)
+                        Tab.Today -> TodayScreen(state, vm::refreshToday, vm::installUpdate, onOpenSettings = { tab = 2 }, modifier)
                         Tab.Month -> MonthScreen(state, vm::loadMonth, modifier)
                         Tab.Settings -> SettingsScreen(state, vm, modifier)
                     }
